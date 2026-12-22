@@ -1,0 +1,398 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<style>
+*{box-sizing:border-box}
+body{--muted:color-mix(in srgb,currentColor 65%,transparent);--line:color-mix(in srgb,currentColor 13%,transparent);--hover:color-mix(in srgb,currentColor 7%,transparent);margin:0;color:var(--orca-foreground,#303944);background:var(--orca-background,#fff);font:13px/1.45 system-ui;overflow-wrap:anywhere}
+header{padding:9px 9px 7px;border-bottom:1px solid var(--line);background:var(--orca-background,#fff);position:sticky;top:0;z-index:1}
+.bar,.row,nav,.filter,button{display:flex;align-items:center}
+button,input{color:inherit;font:inherit;background:transparent;border:0}
+button{border-radius:5px;padding:5px;justify-content:center;cursor:pointer;gap:6px;min-width:0}
+button:hover,.row:hover,.row:focus-within{background:var(--hover)}
+button:disabled{opacity:.3;cursor:default}
+button:focus-visible,input:focus-visible{outline:2px solid #5898de;outline-offset:-2px}
+svg{width:16px;height:16px;flex:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;fill:none}
+#path,.name span,nav button{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#path{flex:1;font-weight:600;font-size:14px;padding:0 5px}
+nav{overflow-x:auto;scrollbar-width:none;color:var(--muted);margin:1px 0 5px;font-size:12px}
+nav button{display:block;max-width:140px;flex:none;padding:3px 4px}
+nav svg{width:12px;height:12px}
+.filter{border:1px solid var(--line);border-radius:6px;padding:0 6px;gap:5px}
+.filter svg,#count{color:var(--muted);font-size:11px}
+#filter{width:0;flex:1;padding:5px 1px;outline:0}
+.filter:focus-within{border-color:#5898de}
+#morePanel{position:absolute;right:9px;top:37px;max-width:95%;padding:5px;background:var(--orca-background,#fff);border:1px solid var(--line);box-shadow:0 4px 18px #0002;border-radius:8px}
+#morePanel button{width:100%;justify-content:start;padding:6px 10px}
+#details,#msg:not(:empty),#actionStatus:not(:empty){padding:9px 12px;background:var(--hover)}
+#msg:empty,#settings:not([hidden])~#msg{display:none}
+main{padding:5px 6px}
+.row{border-radius:5px;height:29px}
+.name{flex:1;justify-content:start;text-align:left;padding:4px;gap:7px}
+.name .filename{display:flex;min-width:0}
+.filename small{font:inherit;flex:none}
+.name:hover{background:transparent}
+.name svg{color:#7596bb}
+.name.folder svg{color:#cb9639;fill:#e9af4433}
+.name.image svg{color:#329e87}
+.name.code svg{color:#9b83d4}
+.name.markdown svg{color:#4097e5}
+.name.word svg{color:#467fdb}
+.name.sheet svg,.name.table svg{color:#279866}
+.name.slides svg{color:#e77839}
+.name.pdf svg{color:#e35358}
+.name.archive svg{color:#b58b33}
+.name.audio svg{color:#cf66a5}
+.name.video svg{color:#9273e3}
+.name.book svg{color:#29a0ac}
+.name.json svg{color:#c4952d}
+.name svg{width:18px;height:18px}
+.toggle{width:20px;flex:none;color:var(--muted)}
+.toggle svg{width:13px}
+.toggle[aria-expanded=true] svg{transform:rotate(90deg)}
+.row .action{opacity:.56}
+.row:hover .action,.row:focus-within .action{opacity:1}
+.children{margin-left:10px;padding-left:4px;border-left:1px solid var(--line)}
+.empty{padding:15px 8px;text-align:center;color:var(--muted)}
+textarea{width:100%;height:14em;color:inherit;background:transparent;border:1px solid var(--line);font:12px/1.5 monospace}
+[hidden]{display:none!important}
+#settings{padding:12px;border-bottom:1px solid var(--line)}
+#settings .bar{flex-wrap:wrap;justify-content:space-between}
+#settings button{font-size:12px;padding:5px 7px;background:var(--hover)}
+#settings #chooseFolder{background:#1765bd;color:white}
+#localFolder{display:block;width:100%;padding:7px;border:1px solid var(--line);border-radius:5px;margin:8px 0}
+#folderNote,#settings p{font-size:12px;margin:8px 0;color:var(--muted)}
+#settings details{margin-top:10px;font-size:12px}
+summary{cursor:pointer}
+body:has(#settings:not([hidden])) header,body:has(#settings:not([hidden])) main,body:has(#settings:not([hidden])) #noMatch{display:none}
+</style>
+<header>
+<div class="bar"><button id="up"></button><div id="path"></div><button id="folder"></button><button id="refresh"></button><button id="more" aria-expanded="false"></button></div>
+<nav aria-label="目录层级"></nav>
+<div class="filter"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg><input type="search" id="filter" placeholder="筛选当前目录" aria-label="筛选当前目录"><span id="count"></span></div>
+<div id="morePanel" hidden><button id="root">回到根目录</button><button id="reload">重新加载并定位项目</button><div id="places"></div><button id="copyPath">复制目录路径</button><button id="configure">更换本地同步目录…</button><button id="diagnose">诊断</button></div>
+<div id="actionStatus" role="status"></div>
+</header>
+<section hidden id="settings">
+<div class="bar"><strong>本地同步文件夹</strong><button id="cancelFolder">关闭</button></div>
+<p>选择存放所有项目的上级文件夹。切换项目时，插件会自动定位，无需填写远端路径。</p>
+<div id="folderNote" role="status"></div>
+<button id="chooseFolder">选择文件夹…</button>
+<details id="manual"><summary>手动输入路径</summary>
+<input id="localFolder" aria-label="本地同步文件夹路径" spellcheck="false"><button id="applyFolder">保存</button>
+</details>
+</section>
+<section id="details" hidden><textarea readonly id="report" aria-label="当前项目诊断"></textarea><div class="bar"><button id="copy">复制诊断</button><span id="feedback"></span><button id="close">收起</button></div></section>
+<div id="msg" role="status"></div><main></main><div id="noMatch" class="empty" hidden>没有匹配项</div>
+<script>
+const el=s=>document.querySelector(s), tree=el('main'), msg=el('#msg'), nav=el('nav')
+let root,file,last,version=0,focused,context,timer,entries=[],project,visibleRows=[]
+const report=el('#report'),filter=el('#filter'),menu=el('#morePanel'),expanded=new Set()
+const paths={
+ up:'M12 20V4m-7 7 7-7 7 7',right:'m9 5 7 7-7 7',
+ folder:'M2 6a2 2 0 0 1 2-2h5l3 3h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2Z',
+ markdown:'M2 5h20v14H2ZM5 15V9l3 4 3-4v6m6-6v6m-2.5-2.5L17 15l2.5-2.5',
+ word:'M4 2h11l5 5v15H4ZM15 2v5h5M7 10l2.5 8 2.5-6 2.5 6 2.5-8',
+ sheet:'M4 2h11l5 5v15H4ZM15 2v5h5M9 10l6 8m0-8-6 8',
+ slides:'M4 2h11l5 5v15H4ZM15 2v5h5M10 18v-8h3a2.5 2.5 0 0 1 0 5h-3',
+ pdf:'M4 2h11l5 5v15H4ZM15 2v5h5M7 18c2 1 6-9 4-11-2 1 2 10 6 8-1-3-12 1-10 3Z',
+ table:'M3 4h18v16H3ZM3 9h18M3 14h18M9 9v11m6-11v11',
+ archive:'M4 2h16v20H4ZM10 2v3h4v3h-4v3h4v3h-4v4h4v-4',
+ audio:'M9 17V6l11-3v12M9 10l11-3M9 17a3 2.5 0 1 1-6 0 3 2.5 0 1 1 6 0m11-2a3 2.5 0 1 1-6 0 3 2.5 0 1 1 6 0',
+ video:'M2 5h20v14H2ZM10 9l5 3-5 3Z',
+ book:'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14',
+ json:'M9 3H8q-2 0-2 3v3q0 3-3 3 3 0 3 3v3q0 3 3 3M15 3h1q2 0 2 3v3q0 3 3 3-3 0-3 3v3q0 3-3 3',
+ file:'M5 3h9l5 5v13H5ZM14 3v6h5M9 13h6m-6 4h4',
+ image:'M3 4h18v16H3ZM3 16l5-5 4 4 3-3 6 6M15 8h1',
+ code:'m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16',
+ refresh:'M20 10a8 8 0 1 0-1 7M20 4v6h-6',
+ more:'M5 12h.2M12 12h.2M19 12h.2',
+ reveal:'M14 4h6v6M20 4l-10 10M10 5H4v15h15v-6'
+}
+const fileTypes=new Map()
+for(const [type,extensions] of Object.entries({
+ markdown:'md markdown mdx',word:'doc docx odt',sheet:'xls xlsx ods',slides:'ppt pptx odp',
+ pdf:'pdf',table:'csv tsv',archive:'zip 7z rar tar gz bz2 xz',book:'epub',
+ audio:'mp3 wav flac aac m4a ogg opus',video:'mp4 mov mkv avi webm m4v wmv',
+ image:'png jpg jpeg gif svg webp bmp tif tiff heic avif',json:'json jsonc',
+ code:'html js ts tsx jsx py css mjs cjs java go rs cpp c h xml yaml yml'
+}))for(const ext of extensions.split(' '))fileTypes.set(ext,type)
+function fileType(item){
+ if(item.dir)return 'folder'
+ const ext=item.name.match(/\.([^.]+)$/)?.[1].toLowerCase()
+ return fileTypes.get(ext)||'file'
+}
+function icon(type){
+ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
+ svg.setAttribute('viewBox','0 0 24 24')
+ svg.setAttribute('aria-hidden','true')
+ const path=document.createElementNS('http://www.w3.org/2000/svg','path')
+ path.setAttribute('d',paths[type])
+ if(type==='more')path.setAttribute('stroke-width','4')
+ svg.append(path)
+ return svg
+}
+for(const [key,title] of Object.entries({up:'上一级',folder:'在资源管理器中打开当前文件夹',refresh:'刷新',more:'更多操作'})){
+ const b=el('#'+key)
+ b.title=title
+ b.setAttribute('aria-label',title)
+ b.append(icon(key))
+}
+function setMenu(visible){
+ menu.hidden=!visible
+ el('#more').setAttribute('aria-expanded',String(visible))
+}
+el('#more').onclick=()=>setMenu(menu.hidden)
+document.addEventListener('click',e=>{if(!el('#more').contains(e.target))setMenu(false)})
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'){
+  if(!menu.hidden){setMenu(false);el('#more').focus()}
+  else if(!settings.hidden&&!el('#cancelFolder').disabled)closeSettings()
+  else if(!el('#details').hidden)el('#details').hidden=true
+ }
+})
+el('#diagnose').onclick=()=>{closeSettings();el('#details').hidden=!el('#details').hidden}
+el('#close').onclick=()=>{el('#details').hidden=true}
+async function copyText(value,output){
+ try{
+  await navigator.clipboard.writeText(value)
+  output.textContent='已复制'
+ }catch{
+  const field=document.createElement('textarea')
+  field.value=value
+  document.body.append(field)
+  field.select()
+  const ok=document.execCommand?.('copy')
+  field.remove()
+  if(!ok&&value===report.value){el('#details').hidden=false;report.select()}
+  output.textContent=ok?'已复制':value===report.value?'请按 Ctrl+C 或 ⌘C 复制':value
+ }
+}
+el('#copy').onclick=()=>copyText(report.value,el('#feedback'))
+el('#copyPath').onclick=()=>copyText(file,msg)
+function button(parent,label,title,action){
+ const b=document.createElement('button')
+ b.textContent=label
+ b.title=title
+ b.setAttribute('aria-label',title)
+ b.onclick=action
+ parent.append(b)
+ return b
+}
+async function request(input){
+ const {output}=await orca.host.call('plugin.request',{name:'files',input,timeoutMs:input.op==='pick'?120000:20000})
+ if(output.error)throw Error(output.error)
+ return output
+}
+const settings=el('#settings'),note=el('#folderNote'),localInput=el('#localFolder')
+let settingsId=0
+function closeSettings(){
+ settingsId++
+ settings.hidden=true
+}
+function setBusy(value){
+ el('#chooseFolder').disabled=el('#applyFolder').disabled=el('#cancelFolder').disabled=value
+}
+function configure(local){
+ settingsId++
+ settings.hidden=false
+ el('#details').hidden=true
+ el('#manual').open=false
+ note.textContent=local?'当前目录 '+local:''
+ localInput.value=local||''
+ el('#chooseFolder').textContent=local?'更换文件夹…':'选择文件夹…'
+ setBusy(false)
+ window.scrollTo(0,0)
+}
+el('#cancelFolder').onclick=closeSettings
+el('#configure').onclick=()=>{setMenu(false);configure(root)}
+async function saveFolder(pick){
+ const session=settingsId
+ setBusy(true)
+ try{
+  const local=pick?(await request({op:'pick'})).folder:localInput.value.trim()
+  if(session!==settingsId||(!local&&pick))return
+  if(!local)throw Error('请输入本地文件夹路径')
+  await request({op:'saveFolder',local})
+  if(session===settingsId)closeSettings()
+  await show()
+ }catch(e){if(session===settingsId)note.textContent=e.message}
+ finally{if(session===settingsId)setBusy(false)}
+}
+el('#chooseFolder').onclick=()=>saveFolder(true)
+el('#applyFolder').onclick=()=>saveFolder(false)
+function error(e){msg.textContent=e.message||'读取失败，请重新加载'}
+let actionId=0
+async function openLocal(op,target){
+ const id=++actionId
+ const status=el('#actionStatus')
+ status.textContent=''
+ try{
+  await request({op,file:target,root})
+ }catch(e){
+  if(id!==actionId)return
+  status.textContent=e.message||'系统打开失败'
+  button(status,'复制路径','复制目标路径',()=>copyText(target,status))
+ }
+}
+function render(parent,items){
+ parent.replaceChildren()
+ if(!items.length){
+  const label=document.createElement('div')
+  label.className='empty'
+  label.textContent=parent===tree&&filter.value?'没有匹配项':'此目录暂无可显示的文件'
+  parent.append(label)
+ }
+ for(const item of items){
+  const row=document.createElement('div')
+  row.className='row'
+  parent.append(row)
+  const entry={row,item}
+  if(parent===tree)visibleRows.push(entry)
+  if(item.dir){
+   const sub=document.createElement('div')
+   entry.sub=sub
+   sub.className='children'
+   sub.hidden=true
+   parent.append(sub)
+   let loaded=false,loading=false
+   const toggle=button(row,'','展开或折叠 '+item.name,async()=>{
+    sub.hidden=!sub.hidden
+    toggle.setAttribute('aria-expanded',String(!sub.hidden))
+    if(sub.hidden){expanded.delete(item.path);return}
+    expanded.add(item.path)
+    if(loaded||loading)return
+    loading=true
+    sub.textContent='读取中…'
+    try{
+     const r=await request({op:'list',root,file:item.path})
+     if(tree.contains(row)){render(sub,r.entries);loaded=true}
+    }catch(e){sub.textContent=e.message}
+    finally{loading=false}
+   })
+   toggle.className='toggle'
+   toggle.setAttribute('aria-expanded','false')
+   toggle.append(icon('right'))
+   if(expanded.has(item.path))toggle.onclick()
+  }else{
+   const spacer=document.createElement('span')
+   spacer.className='toggle'
+   row.append(spacer)
+  }
+  const type=fileType(item)
+  const name=button(row,'',(item.dir?'进入 ':'打开 ')+item.name,()=>item.dir?show('visit',item.path):openLocal('open',item.path))
+  name.className='name '+type
+  const text=document.createElement('span')
+  const ext=!item.dir&&item.name.match(/^.+(\.[a-z0-9]{1,10})$/i)?.[1]
+  if(ext){
+   text.className='filename'
+   const stem=document.createElement('span'),suffix=document.createElement('small')
+   stem.textContent=item.name.slice(0,-ext.length)
+   suffix.textContent=ext
+   text.append(stem,suffix)
+  }else text.textContent=item.name
+  name.append(icon(type),text)
+  const action=button(row,'',item.dir?'在资源管理器中打开文件夹':'在资源管理器中显示',()=>openLocal(item.dir?'folder':'reveal',item.path))
+  action.className='action'
+  action.append(icon('reveal'))
+ }
+}
+function applyFilter(){
+ const query=filter.value.trim().toLowerCase()
+ let count=0
+ for(const {item,row,sub} of visibleRows){
+  row.hidden=!item.name.toLowerCase().includes(query)
+  if(sub)sub.hidden=row.hidden||!expanded.has(item.path)
+  if(!row.hidden)count++
+ }
+ el('#count').textContent=query?count+' / '+entries.length:entries.length+' 项'
+ el('#noMatch').hidden=!entries.length||count>0
+}
+filter.oninput=applyFilter
+function navigation(r){
+ const parts=file.slice(root.length).split(/[\\/]/).filter(Boolean)
+ const sep=root.includes('\\')?'\\':'/'
+ const folders=[root,...parts.map((_,i)=>[root,...parts.slice(0,i+1)].join(sep))]
+ const path=el('#path')
+ path.textContent=parts.at(-1)||root.split(/[\\/]/).at(-1)
+ path.title=file
+ el('#up').disabled=!parts.length
+ el('#up').onclick=()=>show('list',folders.at(-2))
+ el('#folder').onclick=()=>openLocal('folder',file)
+ nav.replaceChildren()
+ for(const [i,dir] of folders.entries()){
+  if(i)nav.append(icon('right'))
+  button(nav,i?parts[i-1]:'根目录',i?dir:'回到根目录 '+root,()=>show('list',dir))
+ }
+ nav.scrollLeft=nav.scrollWidth
+ const places=el('#places')
+ places.replaceChildren()
+ if(project&&project.file!==file&&project.file!==project.root)button(places,'返回当前项目',project.file,()=>show('list',project.file,project.root))
+ if(last&&last.file!==file&&last.file!==project?.file)button(places,'上次位置',last.file,()=>show('visit',last.file,last.root))
+ for(const other of r.roots)if(other!==root)button(places,other,other,()=>show('list',other,other))
+}
+async function show(op='init',target=file,base=root,retry=0){
+ if(timer)clearTimeout(timer)
+ const id=++version
+ if(!retry){
+  actionId++
+  el('#actionStatus').textContent=''
+ }
+ if(!retry)msg.textContent='读取中…'
+ if(op==='init'&&!retry){
+  el('#places').replaceChildren()
+  el('#path').title=''
+  el('#path').textContent='本地文件'
+  el('#up').disabled=el('#folder').disabled=el('#copyPath').disabled=filter.disabled=true
+  report.value='正在识别当前项目…'
+  el('#feedback').textContent=el('#count').textContent=filter.value=''
+  el('#noMatch').hidden=true
+  tree.replaceChildren()
+  nav.replaceChildren()
+  root=file=undefined
+ }
+ try{
+  const r=await request(op==='init'?{op,context:context||null}:{op,root:base,file:target})
+  if(id!==version)return
+  if(r.setup){
+   msg.textContent=''
+   report.value='请先选择本地同步文件夹'
+   if(settings.hidden)configure('')
+   button(msg,'设置本地同步文件夹','设置本地同步文件夹',()=>configure(''))
+   return
+  }
+  msg.replaceChildren()
+  if(op==='init'){
+   report.value=r.diagnostic||'暂未收到诊断信息'
+   if(r.retry&&retry<5)timer=setTimeout(()=>show('init',file,root,retry+1),[400,1000,2000,4000,8000][retry])
+   if(retry&&file===r.file){msg.textContent=r.message||'';return}
+  }
+  if(file!==r.file||root!==r.root){filter.value='';expanded.clear();window.scrollTo(0,0)}
+  el('#folder').disabled=el('#copyPath').disabled=filter.disabled=false
+  root=r.root
+  file=r.file
+  if(op==='init'){last=r.last;project={file,root}}
+  if(op==='visit')last={root,file}
+  navigation(r)
+  entries=r.entries
+  visibleRows=[]
+  render(tree,entries)
+  msg.textContent=r.message||''
+  applyFilter()
+ }catch(e){if(id===version){
+   error(e)
+   if(op==='init'){
+    report.value='插件版本 1.0.0\n失败步骤 '+msg.textContent
+    button(msg,'设置本地同步文件夹','设置本地同步文件夹',()=>configure(root))
+   }
+  }}
+}
+el('#root').onclick=()=>root?show('list',root):show()
+el('#refresh').onclick=()=>file?show('list'):show()
+el('#reload').onclick=()=>show()
+orca.on('workspace.changed',event=>{
+ const ctx=event.context
+ context=ctx?{workspaceId:ctx.workspaceId||'',displayName:ctx.displayName||''}:null
+ const key=JSON.stringify(context)
+ if(focused!==key){focused=key;show()}
+})
+if(!version)show()
+</script></html>

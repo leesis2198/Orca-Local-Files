@@ -1,0 +1,38 @@
+{
+  "manifestVersion": 2,
+  "id": "local-files",
+  "name": "本地文件助手",
+  "version": "1.0.0",
+  "description": "只需选择一次本地同步文件夹。切换 Orca 项目时，右侧栏自动定位到对应的本地目录，方便浏览文件、筛选名称和用本机应用打开文档。",
+  "engines": {
+    "orca": ">=1.4.316"
+  },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "worker.mjs",
+  "contributes": {
+    "panels": [
+      {
+        "id": "files",
+        "title": "本地文件",
+        "icon": "folder",
+        "entry": "panel.html"
+      }
+    ]
+  },
+  "capabilities": [
+    {
+      "kind": "workspace:read"
+    },
+    {
+      "kind": "storage:own"
+    }
+  ],
+  "author": {
+    "name": "leesis2198"
+  },
+  "cover": {
+    "path": "cover.jpg",
+    "alt": "Orca 本地文件助手，蓝色文件夹中露出目录树，正面有薄荷绿色定位标记。作者 leesis2198，版本 1.0.0。"
+  }
+}
