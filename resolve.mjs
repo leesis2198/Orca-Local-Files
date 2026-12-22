@@ -103,7 +103,7 @@ export async function locate(orca,rules,event){
  else message='无法从工作区列表或项目名称确定当前项目路径'
  if(message)failures.push(message)
  const diagnostic=[
-  '插件版本 1.0.0','workspaceId '+(id||'未收到'),'displayName '+(name||'未收到'),
+  '插件版本 1.0.1','workspaceId '+(id||'未收到'),'displayName '+(name||'未收到'),
   'workspace.list '+(result?rows.length+' 条，截断 '+(result.truncated?'是':'否'):'不可用'),
   '定位方式 '+(source||'回到根目录'),'远程路径 '+(remote||outside||'未取得'),
   '本地路径 '+(match?.file||'未换算'),'失败步骤 '+(failures.join('；')||'无')

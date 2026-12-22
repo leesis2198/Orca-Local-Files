@@ -380,7 +380,7 @@ async function show(op='init',target=file,base=root,retry=0){
  }catch(e){if(id===version){
    error(e)
    if(op==='init'){
-    report.value='插件版本 1.0.0\n失败步骤 '+msg.textContent
+    report.value='插件版本 1.0.1\n失败步骤 '+msg.textContent
     button(msg,'设置本地同步文件夹','设置本地同步文件夹',()=>configure(root))
    }
   }}

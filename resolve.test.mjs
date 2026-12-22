@@ -81,6 +81,6 @@ test('根目录回退区分无信息、未识别、无本地匹配、缺失、�
 test('诊断仅含当前项目信息、汇总数量和步骤',async t=>{
  const {locateWith}=fixture(t)
  const {diagnostic}=await locateWith({id:'p::/r/PongBot',name:'当前',rows:[{id:'private-id',path:'/private-path',name:'private-name'}],truncated:true})
- for(const value of ['1.0.0','workspaceId p::/r/PongBot','displayName 当前','1 条，截断 是','远程路径 /r/PongBot','本地路径','失败步骤'])assert.ok(diagnostic.includes(value))
+ for(const value of ['1.0.1','workspaceId p::/r/PongBot','displayName 当前','1 条，截断 是','远程路径 /r/PongBot','本地路径','失败步骤'])assert.ok(diagnostic.includes(value))
  assert.doesNotMatch(diagnostic,/private/)
 })
